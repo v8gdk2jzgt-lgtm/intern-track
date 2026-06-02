@@ -1,0 +1,1182 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="InternTrack">
+<meta name="theme-color" content="#0a1628">
+<meta name="description" content="就活インターン管理アプリ">
+<link rel="manifest" href="manifest.json">
+<!-- Apple touch icon (inline SVG→PNG は不可なので base64 PNG を埋め込む) -->
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>InternTrack</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@300;400;500;700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root {
+  --navy: #0a1628;
+  --navy-mid: #122040;
+  --navy-light: #1e3461;
+  --navy-border: #2a4278;
+  --accent: #4a9eff;
+  --accent-dim: #1a3870;
+  --white: #eef2ff;
+  --gray: #8899bb;
+  --gray-dim: #3a4f78;
+  --red: #ff5566;
+  --green: #22cc88;
+  --yellow: #ffcc44;
+  --orange: #ff8844;
+  --nav-h: 64px;
+  --safe-b: env(safe-area-inset-bottom, 0px);
+  --safe-t: env(safe-area-inset-top, 0px);
+}
+* { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+html, body { height: 100%; overflow: hidden; }
+body { font-family: 'Noto Sans JP', sans-serif; background: var(--navy); color: var(--white); overscroll-behavior: none; }
+body::before {
+  content: ''; position: fixed; inset: 0;
+  background: radial-gradient(ellipse 100% 50% at 50% 0%, rgba(74,158,255,0.08) 0%, transparent 60%);
+  pointer-events: none; z-index: 0;
+}
+.app { position: relative; z-index: 1; display: flex; flex-direction: column; height: 100%; }
+
+/* TOPBAR */
+.topbar {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 14px 20px; padding-top: calc(14px + var(--safe-t));
+  background: rgba(10,22,40,0.92); backdrop-filter: blur(16px);
+  border-bottom: 1px solid var(--navy-border); flex-shrink: 0; z-index: 50;
+}
+.topbar-logo { font-size: 18px; font-weight: 700; letter-spacing: -0.02em; }
+.topbar-logo span { color: var(--accent); }
+.topbar-right { display: flex; gap: 10px; align-items: center; }
+.top-stat { text-align: center; }
+.top-stat-num { font-family: 'DM Mono', monospace; font-size: 16px; font-weight: 500; line-height: 1; }
+.top-stat-label { font-size: 9px; color: var(--gray); margin-top: 1px; }
+
+/* SCROLL */
+.scroll-area {
+  flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch;
+  padding: 16px 16px calc(var(--nav-h) + var(--safe-b) + 80px);
+}
+
+/* BOTTOM NAV */
+.bottom-nav {
+  position: fixed; bottom: 0; left: 0; right: 0;
+  height: calc(var(--nav-h) + var(--safe-b));
+  padding-bottom: var(--safe-b);
+  background: rgba(10,22,40,0.96); backdrop-filter: blur(20px);
+  border-top: 1px solid var(--navy-border);
+  display: flex; align-items: stretch; z-index: 50;
+}
+.nav-item {
+  flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 3px; cursor: pointer; background: none; border: none;
+  color: var(--gray); font-family: inherit; font-size: 10px; padding: 8px 4px;
+}
+.nav-item.active { color: var(--accent); }
+.nav-icon { font-size: 20px; line-height: 1; }
+
+/* FAB */
+.fab {
+  position: fixed; bottom: calc(var(--nav-h) + var(--safe-b) + 16px); right: 20px;
+  width: 52px; height: 52px; border-radius: 50%;
+  background: var(--accent); color: var(--navy); border: none; cursor: pointer;
+  font-size: 26px; display: flex; align-items: center; justify-content: center;
+  box-shadow: 0 4px 20px rgba(74,158,255,0.4); z-index: 49; transition: transform .15s;
+}
+.fab:active { transform: scale(0.92); }
+
+/* CARDS */
+.company-card {
+  background: var(--navy-mid); border: 1px solid var(--navy-border);
+  border-radius: 14px; padding: 16px; cursor: pointer;
+  position: relative; overflow: hidden; margin-bottom: 10px;
+}
+.company-card:active { background: var(--navy-light); }
+.company-card::before {
+  content: ''; position: absolute; left: 0; top: 0; bottom: 0;
+  width: 4px; border-radius: 14px 0 0 14px;
+}
+.card-top { display: flex; align-items: flex-start; justify-content: space-between; margin-bottom: 8px; }
+.card-name { font-size: 16px; font-weight: 700; flex: 1; }
+.card-chevron { color: var(--gray-dim); font-size: 14px; margin-left: 8px; margin-top: 2px; }
+.card-meta-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 6px; }
+.tag { font-size: 10px; padding: 2px 7px; border-radius: 99px; background: var(--navy-light); color: var(--gray); }
+.stars-sm { letter-spacing: 1px; color: var(--yellow); font-size: 11px; }
+
+/* INTERN CHIP ROW (inside company card) */
+.intern-chips { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }
+.intern-chip {
+  display: flex; align-items: center; gap: 8px;
+  background: rgba(0,0,0,0.2); border-radius: 8px; padding: 7px 10px;
+  border-left: 3px solid var(--navy-border);
+}
+.intern-chip-name { font-size: 12px; font-weight: 500; flex: 1; }
+.intern-chip-status { font-size: 10px; font-weight: 500; padding: 2px 7px; border-radius: 5px; }
+.intern-chip-date { font-family: 'DM Mono', monospace; font-size: 10px; color: var(--gray); flex-shrink: 0; }
+
+/* STATUS */
+.status-badge {
+  display: inline-flex; align-items: center; gap: 4px;
+  font-size: 11px; font-weight: 500; padding: 3px 8px; border-radius: 6px;
+}
+.s-todo       { background: rgba(136,153,187,.15); color: var(--gray); }
+.s-es         { background: rgba(74,158,255,.15);  color: var(--accent); }
+.s-written    { background: rgba(255,204,68,.15);  color: var(--yellow); }
+.s-interview1 { background: rgba(255,136,68,.15);  color: var(--orange); }
+.s-interview2 { background: rgba(255,136,68,.2);   color: var(--orange); }
+.s-final      { background: rgba(255,85,102,.15);  color: var(--red); }
+.s-offer      { background: rgba(34,204,136,.15);  color: var(--green); }
+.s-rejected   { background: rgba(255,85,102,.1);   color: rgba(255,85,102,.6); }
+.s-withdrawn  { background: rgba(136,153,187,.1);  color: rgba(136,153,187,.5); }
+
+.card-none::before   { background: var(--gray-dim); }
+.card-todo::before   { background: var(--gray-dim); }
+.card-es::before     { background: var(--accent); }
+.card-written::before{ background: var(--yellow); }
+.card-interview1::before,.card-interview2::before { background: var(--orange); }
+.card-final::before  { background: var(--red); }
+.card-offer::before  { background: var(--green); }
+.card-rejected::before { background: rgba(255,85,102,.3); }
+.card-withdrawn::before{ background: var(--gray-dim); }
+
+/* DEADLINE / CALENDAR */
+.deadline-item {
+  display: flex; align-items: center; gap: 12px;
+  background: var(--navy-mid); border: 1px solid var(--navy-border);
+  border-radius: 10px; padding: 12px 14px; cursor: pointer; margin-bottom: 8px;
+}
+.deadline-item:active { background: var(--navy-light); }
+.dl-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+.dl-body { flex: 1; min-width: 0; }
+.dl-name { font-size: 14px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dl-sub  { font-size: 11px; color: var(--gray); margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dl-days { font-family: 'DM Mono', monospace; font-size: 12px; color: var(--gray); flex-shrink: 0; }
+.dl-urgent { color: var(--red) !important; }
+.dl-warn   { color: var(--orange) !important; }
+
+/* VIEW TOGGLE */
+.view-toggle {
+  display: flex; background: var(--navy-mid); border: 1px solid var(--navy-border);
+  border-radius: 8px; overflow: hidden; margin-bottom: 14px;
+}
+.vt-btn {
+  flex: 1; padding: 9px; font-family: inherit; font-size: 12px; font-weight: 500;
+  background: none; border: none; color: var(--gray); cursor: pointer;
+  display: flex; align-items: center; justify-content: center; gap: 5px;
+}
+.vt-btn.active { background: var(--accent-dim); color: var(--accent); }
+
+/* CALENDAR */
+.cal-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+.cal-nav-btn {
+  background: var(--navy-mid); border: 1px solid var(--navy-border);
+  color: var(--white); width: 36px; height: 36px; border-radius: 8px;
+  font-size: 18px; cursor: pointer; display: flex; align-items: center; justify-content: center;
+}
+.cal-nav-btn:active { background: var(--navy-light); }
+.cal-month-label { font-size: 16px; font-weight: 700; }
+
+/* week-based calendar grid */
+.cal-wrap { overflow: hidden; border-radius: 12px; border: 1px solid var(--navy-border); background: var(--navy-mid); }
+.cal-dow-row { display: grid; grid-template-columns: 28px repeat(7,1fr); border-bottom: 1px solid var(--navy-border); }
+.cal-dow-spacer { } /* left gutter */
+.cal-dow { text-align: center; font-size: 10px; font-weight: 700; color: var(--gray); padding: 6px 0; }
+.cal-dow.sun { color: rgba(255,85,102,.8); }
+.cal-dow.sat { color: rgba(74,158,255,.8); }
+
+.cal-week-row {
+  display: grid; grid-template-columns: 28px repeat(7,1fr);
+  border-bottom: 1px solid rgba(42,66,120,.5);
+  position: relative; min-height: 52px;
+}
+.cal-week-row:last-child { border-bottom: none; }
+
+/* day number column (left gutter) */
+.cal-week-gutter { display: flex; flex-direction: column; gap: 0; }
+.cal-day-num {
+  font-size: 11px; text-align: center; padding: 4px 0; color: var(--gray);
+  line-height: 1; cursor: pointer; user-select: none;
+}
+.cal-day-num.today-num {
+  background: var(--accent); color: var(--navy);
+  border-radius: 50%; width: 20px; height: 20px; margin: 2px auto;
+  display: flex; align-items: center; justify-content: center;
+  font-weight: 700; font-size: 10px;
+}
+.cal-day-num.other { color: var(--gray-dim); }
+.cal-day-num.sun { color: rgba(255,85,102,.8); }
+.cal-day-num.sat { color: rgba(74,158,255,.8); }
+
+/* 7 day cells in a row */
+.cal-days-row { display: grid; grid-template-columns: repeat(7,1fr); gap: 0; position: relative; grid-column: 2; }
+
+/* event bars overlay — positioned absolutely over the days row */
+.cal-bars-layer {
+  position: absolute; left: 28px; right: 0; top: 22px; bottom: 2px;
+  pointer-events: none; display: flex; flex-direction: column; gap: 2px;
+}
+.cal-bar {
+  height: 16px; border-radius: 3px; display: flex; align-items: center;
+  pointer-events: all; cursor: pointer; overflow: hidden;
+  position: relative;
+}
+.cal-bar:active { filter: brightness(1.2); }
+.cal-bar-label {
+  font-size: 9px; font-weight: 700; white-space: nowrap; overflow: hidden;
+  text-overflow: ellipsis; padding: 0 4px; color: rgba(10,22,40,.9);
+}
+/* bar that continues from previous week */
+.cal-bar.cont-left { border-radius: 0 3px 3px 0; }
+/* bar that continues to next week */
+.cal-bar.cont-right { border-radius: 3px 0 0 3px; }
+/* bar both sides */
+.cal-bar.cont-both { border-radius: 0; }
+
+.cal-sel-label { font-size: 13px; font-weight: 700; color: var(--accent); margin-bottom: 10px; margin-top: 14px; }
+.cal-empty { color: var(--gray); font-size: 13px; padding: 20px 0; text-align: center; }
+
+/* legend */
+.cal-legend { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
+.cal-legend-item { display: flex; align-items: center; gap: 5px; font-size: 10px; color: var(--gray); }
+.cal-legend-bar { width: 24px; height: 8px; border-radius: 2px; }
+
+/* SECTION HEADER */
+.sec-header { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 10px; }
+.sec-title { font-size: 12px; font-weight: 700; letter-spacing: .1em; color: var(--gray); text-transform: uppercase; }
+.sec-more { font-size: 11px; color: var(--accent); cursor: pointer; }
+
+/* STATS */
+.stats-row { display: grid; grid-template-columns: repeat(4,1fr); gap: 8px; margin-bottom: 20px; }
+.stat-card { background: var(--navy-mid); border: 1px solid var(--navy-border); border-radius: 12px; padding: 12px 8px; text-align: center; }
+.stat-num { font-family: 'DM Mono', monospace; font-size: 24px; font-weight: 500; line-height: 1; }
+.stat-label { font-size: 9px; color: var(--gray); margin-top: 3px; }
+
+/* FUNNEL */
+.funnel-bar { display: flex; border-radius: 8px; overflow: hidden; height: 24px; gap: 2px; background: var(--navy-border); margin-bottom: 8px; }
+.funnel-seg { display: flex; align-items: center; justify-content: center; font-size: 10px; font-weight: 700; color: #fff; min-width: 0; }
+.funnel-legend { display: flex; flex-wrap: wrap; gap: 6px 12px; margin-bottom: 20px; }
+.legend-item { display: flex; align-items: center; gap: 4px; font-size: 10px; color: var(--gray); }
+.legend-dot { width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0; }
+
+/* SEARCH */
+.search-bar {
+  display: flex; align-items: center; gap: 10px;
+  background: var(--navy-mid); border: 1px solid var(--navy-border);
+  border-radius: 10px; padding: 10px 14px; margin-bottom: 12px;
+}
+.search-bar input { background: none; border: none; color: var(--white); font-family: inherit; font-size: 14px; flex: 1; }
+.search-bar input:focus { outline: none; }
+.search-bar input::placeholder { color: var(--gray); }
+
+/* STATUS SCROLL */
+.status-scroll { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px; margin-bottom: 14px; scrollbar-width: none; }
+.status-scroll::-webkit-scrollbar { display: none; }
+.sf-btn {
+  background: var(--navy-mid); border: 1px solid var(--navy-border);
+  color: var(--gray); padding: 6px 14px; border-radius: 99px;
+  font-family: inherit; font-size: 12px; cursor: pointer; white-space: nowrap; flex-shrink: 0;
+}
+.sf-btn.active { background: var(--accent-dim); border-color: var(--accent); color: var(--accent); }
+
+/* DETAIL */
+.detail-box { background: var(--navy-mid); border: 1px solid var(--navy-border); border-radius: 10px; padding: 12px 14px; }
+.detail-box-label { font-size: 9px; font-weight: 700; letter-spacing: .12em; color: var(--gray); text-transform: uppercase; margin-bottom: 6px; }
+.detail-box-value { font-size: 14px; font-weight: 500; }
+.detail-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 20px; }
+.detail-memo { background: var(--navy-mid); border: 1px solid var(--navy-border); border-radius: 10px; padding: 14px; font-size: 14px; line-height: 1.7; color: var(--gray); white-space: pre-wrap; margin-bottom: 16px; }
+
+/* INTERN LIST in detail */
+.intern-card {
+  background: var(--navy); border: 1px solid var(--navy-border);
+  border-radius: 12px; padding: 14px; margin-bottom: 10px;
+  position: relative; overflow: hidden;
+}
+.intern-card::before {
+  content: ''; position: absolute; left: 0; top: 0; bottom: 0;
+  width: 3px; border-radius: 12px 0 0 12px;
+}
+.intern-card-header { display: flex; align-items: flex-start; justify-content: space-between; margin-bottom: 8px; }
+.intern-card-name { font-size: 15px; font-weight: 700; flex: 1; }
+.intern-card-actions { display: flex; gap: 6px; }
+.intern-period { font-size: 11px; color: var(--gray); margin-bottom: 6px; font-family: 'DM Mono', monospace; }
+.intern-period span { color: var(--white); font-weight: 500; }
+.intern-memo { font-size: 12px; color: var(--gray); margin-top: 8px; padding: 6px 8px; background: rgba(0,0,0,.2); border-radius: 6px; border-left: 2px solid var(--navy-border); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* BTNS */
+.btn { border: none; cursor: pointer; border-radius: 10px; font-family: inherit; font-weight: 500; transition: all .15s; }
+.btn-outline { padding: 11px 20px; font-size: 14px; background: var(--navy-mid); color: var(--white); border: 1px solid var(--navy-border); flex: 1; }
+.btn-outline:active { background: var(--navy-light); }
+.btn-danger-outline { padding: 11px 20px; font-size: 14px; background: rgba(255,85,102,.1); color: var(--red); border: 1px solid rgba(255,85,102,.3); flex: 1; }
+.btn-danger-outline:active { background: rgba(255,85,102,.2); }
+.btn-icon { padding: 6px 10px; font-size: 12px; background: var(--navy-mid); color: var(--gray); border: 1px solid var(--navy-border); border-radius: 7px; }
+.btn-icon:active { background: var(--navy-light); color: var(--white); }
+.btn-icon-danger { background: rgba(255,85,102,.1); color: var(--red); border-color: rgba(255,85,102,.3); }
+
+/* SHEET */
+.sheet-bg { display: none; position: fixed; inset: 0; z-index: 200; background: rgba(5,12,25,.75); backdrop-filter: blur(4px); }
+.sheet-bg.open { display: flex; align-items: flex-end; }
+.sheet {
+  background: var(--navy-mid); border: 1px solid var(--navy-border);
+  border-radius: 20px 20px 0 0; width: 100%; max-height: 92vh;
+  overflow-y: auto; -webkit-overflow-scrolling: touch;
+  padding: 0 0 calc(20px + var(--safe-b));
+  animation: slideSheet .25s cubic-bezier(.32,.72,0,1);
+}
+@keyframes slideSheet { from { transform: translateY(100%); } to { transform: translateY(0); } }
+.sheet-handle { width: 36px; height: 4px; background: var(--navy-border); border-radius: 99px; margin: 12px auto 0; }
+.sheet-title { font-size: 17px; font-weight: 700; padding: 14px 20px 0; margin-bottom: 16px; }
+.sheet-body { padding: 0 16px; }
+.form-group { margin-bottom: 14px; }
+.form-label { font-size: 11px; font-weight: 700; letter-spacing: .1em; color: var(--gray); text-transform: uppercase; margin-bottom: 6px; display: block; }
+.form-input {
+  width: 100%; padding: 12px 14px;
+  background: var(--navy); border: 1px solid var(--navy-border);
+  border-radius: 10px; color: var(--white);
+  font-family: inherit; font-size: 15px; -webkit-appearance: none;
+}
+.form-input:focus { outline: none; border-color: var(--accent); }
+select.form-input option { background: var(--navy-mid); }
+textarea.form-input { resize: none; min-height: 80px; }
+.form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.star-select { display: flex; gap: 4px; }
+.star-btn { font-size: 28px; cursor: pointer; background: none; border: none; padding: 4px; line-height: 1; }
+.sheet-actions { display: flex; gap: 8px; padding: 14px 16px 0; }
+.btn-primary { background: var(--accent); color: var(--navy); padding: 14px; font-size: 15px; flex: 2; border-radius: 12px; }
+.btn-primary:active { filter: brightness(.9); }
+.btn-cancel { background: var(--navy); color: var(--gray); border: 1px solid var(--navy-border); padding: 14px; font-size: 15px; flex: 1; border-radius: 12px; }
+
+/* period range input */
+.period-row { display: grid; grid-template-columns: 1fr auto 1fr; gap: 6px; align-items: center; }
+.period-sep { color: var(--gray); font-size: 12px; text-align: center; }
+
+/* EMPTY */
+.empty { text-align: center; padding: 60px 20px; color: var(--gray); }
+.empty-icon { font-size: 40px; margin-bottom: 12px; }
+.empty h3 { font-size: 16px; color: var(--white); margin-bottom: 6px; }
+
+/* DIVIDER */
+.divider { height: 1px; background: var(--navy-border); margin: 16px 0; }
+
+/* add intern inline btn */
+.add-intern-btn {
+  display: flex; align-items: center; justify-content: center; gap: 6px;
+  width: 100%; padding: 12px; border-radius: 10px;
+  background: rgba(74,158,255,.08); border: 1px dashed var(--navy-border);
+  color: var(--accent); font-family: inherit; font-size: 13px; cursor: pointer;
+}
+.add-intern-btn:active { background: rgba(74,158,255,.15); }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="topbar">
+    <div class="topbar-logo">Intern<span>Track</span></div>
+    <div class="topbar-right">
+      <div class="top-stat"><div class="top-stat-num" id="hd-co">0</div><div class="top-stat-label">企業</div></div>
+      <div class="top-stat"><div class="top-stat-num" style="color:var(--yellow)" id="hd-active">0</div><div class="top-stat-label">選考中</div></div>
+      <div class="top-stat"><div class="top-stat-num" style="color:var(--green)" id="hd-offer">0</div><div class="top-stat-label">内定</div></div>
+    </div>
+  </div>
+  <div class="scroll-area" id="scroll-area"></div>
+  <button class="fab" id="fab" onclick="openCompanySheet()">＋</button>
+  <nav class="bottom-nav">
+    <button class="nav-item active" id="nb-home"     onclick="showPage('home')">    <span class="nav-icon">🏠</span>ホーム</button>
+    <button class="nav-item"        id="nb-list"     onclick="showPage('list')">    <span class="nav-icon">🏢</span>企業</button>
+    <button class="nav-item"        id="nb-deadline" onclick="showPage('deadline')"><span class="nav-icon">📅</span>締切</button>
+    <button class="nav-item"        id="nb-star"     onclick="showPage('star')">    <span class="nav-icon">⭐</span>志望高</button>
+  </nav>
+</div>
+
+<!-- COMPANY SHEET -->
+<div class="sheet-bg" id="co-sheet-bg" onclick="closeBg('co-sheet-bg')">
+  <div class="sheet">
+    <div class="sheet-handle"></div>
+    <div class="sheet-title" id="co-sheet-title">企業を追加</div>
+    <div class="sheet-body">
+      <div class="form-group">
+        <label class="form-label">企業名 *</label>
+        <input type="text" class="form-input" id="co-name" placeholder="例: 東京海上日動" autocomplete="off">
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label">業界</label>
+          <select class="form-input" id="co-industry">
+            <option value="">未選択</option>
+            <option>損害保険</option><option>生命保険</option><option>銀行</option>
+            <option>証券</option><option>FinTech</option><option>IT・ソフトウェア</option>
+            <option>コンサル</option><option>メーカー</option><option>商社</option>
+            <option>広告</option><option>不動産</option><option>その他</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">優先度</label>
+          <select class="form-input" id="co-priority">
+            <option value="high">🔴 高</option>
+            <option value="mid" selected>🟡 中</option>
+            <option value="low">🟢 低</option>
+          </select>
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">志望度</label>
+        <div class="star-select" id="co-stars">
+          <button class="star-btn" onclick="setCoStar(1)">☆</button>
+          <button class="star-btn" onclick="setCoStar(2)">☆</button>
+          <button class="star-btn" onclick="setCoStar(3)">☆</button>
+          <button class="star-btn" onclick="setCoStar(4)">☆</button>
+          <button class="star-btn" onclick="setCoStar(5)">☆</button>
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">メモ</label>
+        <textarea class="form-input" id="co-memo" placeholder="企業全体のメモ…"></textarea>
+      </div>
+    </div>
+    <div class="sheet-actions">
+      <button class="btn btn-cancel" onclick="closeSheet('co-sheet-bg')">キャンセル</button>
+      <button class="btn btn-primary" onclick="saveCompany()">💾 保存</button>
+    </div>
+  </div>
+</div>
+
+<!-- INTERN SHEET -->
+<div class="sheet-bg" id="int-sheet-bg" onclick="closeBg('int-sheet-bg')">
+  <div class="sheet">
+    <div class="sheet-handle"></div>
+    <div class="sheet-title" id="int-sheet-title">インターンを追加</div>
+    <div class="sheet-body">
+      <div class="form-group">
+        <label class="form-label">インターン名 *</label>
+        <input type="text" class="form-input" id="int-name" placeholder="例: 夏期インターン（5days）" autocomplete="off">
+      </div>
+      <div class="form-group">
+        <label class="form-label">申込期間</label>
+        <div class="period-row">
+          <input type="date" class="form-input" id="int-app-start" placeholder="開始">
+          <div class="period-sep">〜</div>
+          <input type="date" class="form-input" id="int-app-end" placeholder="終了">
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">実施期間</label>
+        <div class="period-row">
+          <input type="date" class="form-input" id="int-run-start" placeholder="開始">
+          <div class="period-sep">〜</div>
+          <input type="date" class="form-input" id="int-run-end" placeholder="終了">
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">選考ステータス</label>
+        <select class="form-input" id="int-status">
+          <option value="ES提出前">ES提出前</option>
+          <option value="ES作成中">ES作成中</option>
+          <option value="ES提出済">ES提出済</option>
+          <option value="1次面接">1次面接</option>
+          <option value="2次面接">2次面接</option>
+          <option value="最終面接">最終面接</option>
+          <option value="内定">内定</option>
+          <option value="不合格">不合格</option>
+          <option value="辞退">辞退</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label">メモ・感想</label>
+        <textarea class="form-input" id="int-memo" placeholder="面接の印象、準備事項など…"></textarea>
+      </div>
+    </div>
+    <div class="sheet-actions">
+      <button class="btn btn-cancel" onclick="closeSheet('int-sheet-bg')">キャンセル</button>
+      <button class="btn btn-primary" onclick="saveIntern()">💾 保存</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ========== DATA SCHEMA ==========
+// companies: [{ id, name, industry, priority, pref, memo, createdAt, interns: [...] }]
+// intern:    { id, name, appStart, appEnd, runStart, runEnd, status, memo }
+
+let companies = [];
+let page = 'home';
+let detailCoId = null;
+let editingCoId = null;
+let editingIntId = null; // intern id being edited
+let intTargetCoId = null; // which company the intern belongs to
+let coStar = 0;
+let deadlineView = 'calendar';
+let calYear = new Date().getFullYear();
+let calMonth = new Date().getMonth();
+let calSelected = null;
+let listFilter = 'all';
+let listSort = 'default';
+let searchQ = '';
+
+// ---- migrate old format ----
+function loadData() {
+  const v2 = localStorage.getItem('interntrack_v2');
+  const v3 = localStorage.getItem('interntrack_v3');
+  if (v3) { companies = JSON.parse(v3); return; }
+  if (v2) {
+    const old = JSON.parse(v2);
+    companies = old.map(c => ({
+      id: c.id, name: c.name, industry: c.industry||'', priority: c.priority||'mid',
+      pref: c.pref||0, memo: c.memo||'', createdAt: c.createdAt||'',
+      interns: c.status ? [{
+        id: uid(), name: '（移行データ）', appStart:'', appEnd: c.deadline||'',
+        runStart:'', runEnd:'', status: c.status, memo: c.memo||''
+      }] : []
+    }));
+    save();
+  }
+}
+
+function save() {
+  localStorage.setItem('interntrack_v3', JSON.stringify(companies));
+  updateHeader();
+}
+
+function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2,5); }
+
+// ---- header counts ----
+function allInterns() { return companies.flatMap(c => c.interns||[]); }
+function updateHeader() {
+  const interns = allInterns();
+  document.getElementById('hd-co').textContent = companies.length;
+  document.getElementById('hd-active').textContent = interns.filter(i => !['内定','不合格','辞退'].includes(i.status)).length;
+  document.getElementById('hd-offer').textContent = interns.filter(i => i.status === '内定').length;
+}
+
+// ---- status config ----
+const SK = { 'ES提出前':'todo','ES作成中':'es','ES提出済':'written','1次面接':'interview1','2次面接':'interview2','最終面接':'final','内定':'offer','不合格':'rejected','辞退':'withdrawn' };
+const SL = { 'ES提出前':'📝 ES提出前','ES作成中':'✏️ ES作成中','ES提出済':'📤 ES提出済','1次面接':'🗣️ 1次面接','2次面接':'🗣️ 2次面接','最終面接':'🎯 最終面接','内定':'🎉 内定','不合格':'✕ 不合格','辞退':'— 辞退' };
+const SC = { 'ES提出前':'#8899bb','ES作成中':'#4a9eff','ES提出済':'#ffcc44','1次面接':'#ff8844','2次面接':'#ff8844','最終面接':'#ff5566','内定':'#22cc88','不合格':'rgba(255,85,102,.5)','辞退':'rgba(136,153,187,.4)' };
+function sk(s){ return SK[s]||'todo'; }
+
+// ---- company color palette ----
+const CO_PALETTE = [
+  { bg:'rgba(74,158,255,0.85)',  solid:'#4a9eff',  dim:'rgba(74,158,255,0.15)'  },
+  { bg:'rgba(255,136,68,0.85)',  solid:'#ff8844',  dim:'rgba(255,136,68,0.15)'  },
+  { bg:'rgba(34,204,136,0.85)', solid:'#22cc88',  dim:'rgba(34,204,136,0.15)'  },
+  { bg:'rgba(200,100,255,0.85)',solid:'#c864ff',  dim:'rgba(200,100,255,0.15)' },
+  { bg:'rgba(255,204,68,0.85)', solid:'#ffcc44',  dim:'rgba(255,204,68,0.15)'  },
+  { bg:'rgba(255,85,150,0.85)', solid:'#ff5596',  dim:'rgba(255,85,150,0.15)'  },
+  { bg:'rgba(68,220,255,0.85)', solid:'#44dcff',  dim:'rgba(68,220,255,0.15)'  },
+  { bg:'rgba(255,180,50,0.85)', solid:'#ffb432',  dim:'rgba(255,180,50,0.15)'  },
+  { bg:'rgba(120,200,80,0.85)', solid:'#78c850',  dim:'rgba(120,200,80,0.15)'  },
+  { bg:'rgba(255,100,100,0.85)',solid:'#ff6464',  dim:'rgba(255,100,100,0.15)' },
+];
+function coColor(coId) {
+  const idx = companies.findIndex(c => c.id === coId);
+  return CO_PALETTE[(idx < 0 ? 0 : idx) % CO_PALETTE.length];
+}
+
+// ---- dominant status of a company ----
+const STATUS_ORDER = ['最終面接','1次面接','2次面接','ES提出済','ES作成中','内定','ES提出前','不合格','辞退'];
+function dominantStatus(co) {
+  const interns = co.interns||[];
+  if (!interns.length) return null;
+  for (const s of STATUS_ORDER) {
+    if (interns.some(i => i.status === s)) return s;
+  }
+  return interns[0].status;
+}
+
+// ---- date helpers ----
+function toDateStr(d) { return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; }
+function daysFrom(dateStr) {
+  if (!dateStr) return null;
+  const today = new Date(); today.setHours(0,0,0,0);
+  return Math.round((new Date(dateStr) - today) / 86400000);
+}
+function fmtRange(a, b) {
+  if (!a && !b) return '未設定';
+  if (a && b) return `${a} 〜 ${b}`;
+  if (a) return `${a} 〜`;
+  return `〜 ${b}`;
+}
+function urgentDate(intern) {
+  // returns the most urgent upcoming date for deadline badge
+  const candidates = [intern.appEnd, intern.runStart].filter(Boolean);
+  const today = new Date(); today.setHours(0,0,0,0);
+  const future = candidates.map(d => ({ d, days: Math.round((new Date(d)-today)/86400000) })).filter(x => x.days >= 0).sort((a,b) => a.days-b.days);
+  return future[0] || null;
+}
+
+// ========== NAVIGATION ==========
+function showPage(p) {
+  page = p; detailCoId = null;
+  document.querySelectorAll('.nav-item').forEach(b => b.classList.remove('active'));
+  const m = { home:'nb-home', list:'nb-list', deadline:'nb-deadline', star:'nb-star' };
+  const el = document.getElementById(m[p]);
+  if (el) el.classList.add('active');
+  document.getElementById('fab').style.display = 'flex';
+  document.getElementById('fab').onclick = () => openCompanySheet();
+  render();
+}
+
+function render() {
+  const el = document.getElementById('scroll-area');
+  if (page === 'home')     el.innerHTML = renderHome();
+  else if (page === 'list')     el.innerHTML = renderList();
+  else if (page === 'deadline') el.innerHTML = renderDeadline();
+  else if (page === 'star')     el.innerHTML = renderStar();
+  else if (page === 'detail')   renderDetailPage();
+  el.scrollTop = 0;
+}
+
+// ========== HOME ==========
+function renderHome() {
+  const interns = allInterns();
+  const total   = companies.length;
+  const active  = interns.filter(i => !['内定','不合格','辞退'].includes(i.status)).length;
+  const offers  = interns.filter(i => i.status === '内定').length;
+  const rej     = interns.filter(i => i.status === '不合格').length;
+
+  const fSteps  = ['ES提出前','ES作成中','ES提出済','1次面接','2次面接','最終面接','内定'];
+  const fColors = ['#3a4f78','#204080','#4a9eff','rgba(255,204,68,.8)','rgba(255,136,68,.8)','rgba(255,85,102,.8)','rgba(34,204,136,.8)'];
+  const fSegs   = fSteps.map((s,i) => ({ s, n: interns.filter(x => x.status===s).length, c: fColors[i] })).filter(x => x.n>0);
+  const fHTML   = fSegs.length
+    ? fSegs.map(x => `<div class="funnel-seg" style="flex:${x.n};background:${x.c}">${x.n}</div>`).join('')
+    : `<div class="funnel-seg" style="flex:1;background:var(--navy-border);color:var(--gray)">—</div>`;
+  const legHTML = fSegs.map(x => `<div class="legend-item"><div class="legend-dot" style="background:${x.c}"></div>${x.s} ${x.n}</div>`).join('');
+
+  // upcoming deadlines (appEnd or runStart)
+  const today = new Date(); today.setHours(0,0,0,0);
+  const upcoming = [];
+  companies.forEach(co => {
+    (co.interns||[]).forEach(i => {
+      if (['不合格','辞退'].includes(i.status)) return;
+      const u = urgentDate(i);
+      if (u) upcoming.push({ co, i, days: u.days, dateStr: u.d });
+    });
+  });
+  upcoming.sort((a,b) => a.days-b.days);
+  const upHTML = upcoming.slice(0,5).map(({ co, i, days, dateStr }) => {
+    const label = days===0?'今日':days===1?'明日':`${days}日後`;
+    const col = coColor(co.id);
+    return `<div class="deadline-item" onclick="openDetail('${co.id}')">
+      <div class="dl-dot" style="background:${col.solid}"></div>
+      <div class="dl-body">
+        <div class="dl-name">${co.name}</div>
+        <div class="dl-sub">${i.name} · ${SL[i.status]||i.status}</div>
+      </div>
+      <div class="dl-days ${days===0?'dl-urgent':days<=3?'dl-warn':''}">${label}</div>
+    </div>`;
+  }).join('') || `<div style="color:var(--gray);font-size:13px;padding:16px 0">直近の締切はありません</div>`;
+
+  return `
+    <div class="stats-row">
+      <div class="stat-card"><div class="stat-num" style="color:var(--accent)">${total}</div><div class="stat-label">企業</div></div>
+      <div class="stat-card"><div class="stat-num" style="color:var(--yellow)">${active}</div><div class="stat-label">選考中</div></div>
+      <div class="stat-card"><div class="stat-num" style="color:var(--green)">${offers}</div><div class="stat-label">内定</div></div>
+      <div class="stat-card"><div class="stat-num" style="color:var(--red)">${rej}</div><div class="stat-label">不合格</div></div>
+    </div>
+    <div class="sec-header"><div class="sec-title">選考ファネル</div></div>
+    <div class="funnel-bar">${fHTML}</div>
+    <div class="funnel-legend">${legHTML||'<span style="color:var(--gray);font-size:11px">企業を追加するとここに表示されます</span>'}</div>
+    <div class="sec-header"><div class="sec-title">直近の締切・申込</div><div class="sec-more" onclick="showPage('deadline')">すべて →</div></div>
+    ${upHTML}
+    ${companies.length===0?`<div class="empty"><div class="empty-icon">🎯</div><h3>まだ企業がありません</h3><p>右下の ＋ から追加しよう</p></div>`:''}
+  `;
+}
+
+// ========== LIST ==========
+function renderList() {
+  let list = [...companies];
+  if (listFilter !== 'all') {
+    list = list.filter(co => (co.interns||[]).some(i => i.status === listFilter));
+  }
+  if (searchQ) list = list.filter(co => co.name.includes(searchQ)||(co.industry||'').includes(searchQ));
+  if (listSort==='pref')     list.sort((a,b)=>(b.pref||0)-(a.pref||0));
+  if (listSort==='deadline') list.sort((a,b)=>{
+    const ua = companies.find(c=>c.id===a.id); const ub = companies.find(c=>c.id===b.id);
+    const da = Math.min(...(ua.interns||[]).map(i=>urgentDate(i)?.days??Infinity));
+    const db = Math.min(...(ub.interns||[]).map(i=>urgentDate(i)?.days??Infinity));
+    return da-db;
+  });
+
+  const statusFilters = ['all','ES提出前','ES作成中','ES提出済','1次面接','2次面接','最終面接','内定','不合格'];
+  const sfHTML = statusFilters.map(s => {
+    const cnt = s==='all' ? companies.length : companies.filter(co=>(co.interns||[]).some(i=>i.status===s)).length;
+    return `<button class="sf-btn ${listFilter===s?'active':''}" onclick="setListFilter('${s}')">${s==='all'?'すべて':s} ${cnt}</button>`;
+  }).join('');
+
+  const cardsHTML = list.length ? list.map(companyCard).join('') : `<div class="empty"><div class="empty-icon">🔍</div><h3>該当企業なし</h3></div>`;
+
+  return `
+    <div class="search-bar"><span style="color:var(--gray)">🔍</span><input type="search" placeholder="企業名・業界で検索" value="${searchQ}" oninput="updateSearch(this.value)"></div>
+    <div class="status-scroll">${sfHTML}</div>
+    <div style="display:flex;gap:6px;margin-bottom:12px">
+      <button class="sf-btn ${listSort==='default'?'active':''}" onclick="setListSort('default')">登録順</button>
+      <button class="sf-btn ${listSort==='pref'?'active':''}"    onclick="setListSort('pref')">志望度順</button>
+      <button class="sf-btn ${listSort==='deadline'?'active':''}" onclick="setListSort('deadline')">締切順</button>
+    </div>
+    ${cardsHTML}
+  `;
+}
+function setListFilter(s){ listFilter=s; render(); }
+function setListSort(s){ listSort=s; render(); }
+function updateSearch(v){ searchQ=v; render(); }
+
+function companyCard(co) {
+  const interns = co.interns||[];
+  const dom = dominantStatus(co);
+  const key = dom ? sk(dom) : 'none';
+  const stars = '★'.repeat(co.pref||0)+'☆'.repeat(5-(co.pref||0));
+  const priColor = { high:'var(--red)', mid:'var(--yellow)', low:'var(--green)' }[co.priority]||'var(--gray)';
+  const col = coColor(co.id);
+
+  const chipsHTML = interns.map(i => {
+    const u = urgentDate(i);
+    const dLabel = u ? (u.days===0?'今日':u.days===1?'明日':`${u.days}日後`) : '';
+    const urgent = u && u.days<=3;
+    return `<div class="intern-chip" style="border-left-color:${col.solid}">
+      <div class="intern-chip-name">${i.name}</div>
+      <span class="intern-chip-status s-${sk(i.status)}">${SL[i.status]||i.status}</span>
+      ${dLabel ? `<div class="intern-chip-date" style="${urgent?'color:var(--orange)':''}">${dLabel}</div>` : ''}
+    </div>`;
+  }).join('');
+
+  return `<div class="company-card" style="border-left:4px solid ${col.solid};border-radius:14px;" onclick="openDetail('${co.id}')">
+    <div class="card-top">
+      <div class="card-name">${co.name}</div>
+      <div class="card-chevron">›</div>
+    </div>
+    <div class="card-meta-row">
+      ${co.industry?`<span class="tag">${co.industry}</span>`:''}
+      <div style="font-size:11px;color:${priColor}">● ${co.priority==='high'?'高':co.priority==='low'?'低':'中'}</div>
+      <div class="stars-sm">${stars}</div>
+      <div style="font-size:11px;color:var(--gray)">${interns.length}件</div>
+    </div>
+    ${interns.length ? `<div class="intern-chips">${chipsHTML}</div>` : `<div style="font-size:12px;color:var(--gray-dim);margin-top:8px">インターン未登録</div>`}
+  </div>`;
+}
+
+// ========== DEADLINE ==========
+function renderDeadline() { return deadlineView==='calendar' ? renderCalendar() : renderDeadlineList(); }
+
+function renderDeadlineList() {
+  const today = new Date(); today.setHours(0,0,0,0);
+  // flatten all relevant dates
+  const items = [];
+  companies.forEach(co => {
+    (co.interns||[]).forEach(i => {
+      if (i.appEnd)   items.push({ co, i, dateStr: i.appEnd,   label: '申込締切' });
+      if (i.runStart) items.push({ co, i, dateStr: i.runStart, label: '実施開始' });
+    });
+  });
+  items.sort((a,b) => a.dateStr.localeCompare(b.dateStr));
+  const future = items.filter(x => new Date(x.dateStr) >= today);
+  const past   = items.filter(x => new Date(x.dateStr) < today);
+
+  const mkItem = ({ co, i, dateStr, label }) => {
+    const days = Math.round((new Date(dateStr)-today)/86400000);
+    const rel = days<0?`${-days}日前`:days===0?'今日':days===1?'明日':`${days}日後`;
+    return `<div class="deadline-item" onclick="openDetail('${co.id}')">
+      <div class="dl-dot" style="background:${SC[i.status]}"></div>
+      <div class="dl-body">
+        <div class="dl-name">${co.name} · ${i.name}</div>
+        <div class="dl-sub">${label}: ${dateStr}</div>
+      </div>
+      <div class="dl-days ${days===0?'dl-urgent':days>0&&days<=3?'dl-warn':''}">${rel}</div>
+    </div>`;
+  };
+
+  return `
+    <div class="view-toggle">
+      <button class="vt-btn" onclick="switchDV('calendar')">📅 カレンダー</button>
+      <button class="vt-btn active" onclick="switchDV('list')">☰ リスト</button>
+    </div>
+    <div class="sec-header"><div class="sec-title">直近・今後</div></div>
+    ${future.length ? future.map(mkItem).join('') : '<div style="color:var(--gray);font-size:13px;padding:16px 0">予定なし</div>'}
+    ${past.length ? `<div class="sec-header" style="margin-top:12px"><div class="sec-title" style="color:var(--gray-dim)">過去</div></div><div style="opacity:.5">${past.map(mkItem).join('')}</div>` : ''}
+  `;
+}
+
+function renderCalendar() {
+  const today = new Date(); today.setHours(0,0,0,0);
+  const todayStr = toDateStr(today);
+
+  // ---- collect events ----
+  const events = [];
+  companies.forEach(co => {
+    const col = coColor(co.id);
+    (co.interns||[]).forEach(i => {
+      if (i.appStart || i.appEnd) {
+        events.push({ coId:co.id, coName:co.name, intName:i.name,
+          start: i.appStart||i.appEnd, end: i.appEnd||i.appStart,
+          bg: col.bg, border: col.solid, kind:'app' });
+      }
+      if (i.runStart || i.runEnd) {
+        // run period: same hue but slightly transparent/striped feel via opacity
+        events.push({ coId:co.id, coName:co.name, intName:i.name,
+          start: i.runStart||i.runEnd, end: i.runEnd||i.runStart,
+          bg: col.bg.replace('0.85','0.5'), border: col.solid, kind:'run' });
+      }
+    });
+  });
+
+  // ---- grid bounds ----
+  const firstDay  = new Date(calYear, calMonth, 1);
+  const lastDay   = new Date(calYear, calMonth+1, 0);
+  const gridStart = new Date(firstDay); gridStart.setDate(1 - firstDay.getDay());
+  const numWeeks  = Math.ceil((firstDay.getDay() + lastDay.getDate()) / 7);
+
+  const DAY_MS = 86400000;
+  function ds2d(s){ const d=new Date(s); d.setHours(0,0,0,0); return d; }
+
+  // ---- DOW header ----
+  const DOW = ['日','月','火','水','木','金','土'];
+  const dowHTML = `<div style="display:grid;grid-template-columns:repeat(7,1fr);border-bottom:1px solid var(--navy-border);">
+    ${DOW.map((d,i)=>`<div style="text-align:center;font-size:10px;font-weight:700;padding:5px 0;color:${i===0?'rgba(255,85,102,.8)':i===6?'rgba(74,158,255,.8)':'var(--gray)'}">${d}</div>`).join('')}
+  </div>`;
+
+  // ---- build weeks ----
+  let weeksHTML = '';
+  for (let w = 0; w < numWeeks; w++) {
+    const wStart = new Date(gridStart); wStart.setDate(gridStart.getDate() + w*7);
+    const wEnd   = new Date(wStart);    wEnd.setDate(wStart.getDate() + 6);
+
+    // 7 day-number cells
+    let dayCells = '';
+    for (let d = 0; d < 7; d++) {
+      const day = new Date(wStart); day.setDate(wStart.getDate() + d);
+      const ds  = toDateStr(day);
+      const other = day.getMonth() !== calMonth;
+      const isToday = ds === todayStr;
+      const dow = day.getDay();
+      const color = other ? 'var(--gray-dim)' : dow===0 ? 'rgba(255,85,102,.8)' : dow===6 ? 'rgba(74,158,255,.8)' : 'var(--gray)';
+      const numStyle = isToday
+        ? `background:var(--accent);color:var(--navy);border-radius:50%;width:20px;height:20px;display:flex;align-items:center;justify-content:center;margin:1px auto;font-weight:700;font-size:10px;`
+        : `text-align:center;font-size:11px;color:${color};padding:2px 0;`;
+      dayCells += `<div style="min-width:0;overflow:hidden;"><div style="${numStyle}">${day.getDate()}</div></div>`;
+    }
+
+    // events overlapping this week
+    const weekEvs = events.filter(ev => ds2d(ev.start) <= wEnd && ds2d(ev.end) >= wStart);
+
+    // greedy row-packing
+    const occupied = []; // occupied[row] = [[c0,c1],...]
+    const placed = weekEvs.map(ev => {
+      const c0 = Math.max(0, Math.round((ds2d(ev.start) - wStart) / DAY_MS));
+      const c1 = Math.min(6, Math.round((ds2d(ev.end)   - wStart) / DAY_MS));
+      let row = 0;
+      while (true) {
+        if (!occupied[row]) { occupied[row] = []; break; }
+        if (!occupied[row].some(([a,b]) => !(c1 < a || c0 > b))) break;
+        row++;
+      }
+      occupied[row].push([c0, c1]);
+      return { ev, c0, c1, row,
+        contL: ds2d(ev.start) < wStart,
+        contR: ds2d(ev.end)   > wEnd };
+    });
+
+    const BAR_H = 18, TOP_PAD = 24, ROW_PAD = 4;
+    const numRows = occupied.length;
+    const rowH = Math.max(TOP_PAD + numRows * BAR_H + ROW_PAD, TOP_PAD + 4);
+
+    let barsHTML = '';
+    placed.forEach(({ ev, c0, c1, row, contL, contR }) => {
+      const left  = (c0 / 7 * 100).toFixed(3) + '%';
+      const width = ((c1 - c0 + 1) / 7 * 100).toFixed(3) + '%';
+      const top   = TOP_PAD + row * BAR_H;
+      const br    = contL && contR ? '0' : contL ? '0 3px 3px 0' : contR ? '3px 0 0 3px' : '3px';
+      barsHTML += `<div onclick="openDetail('${ev.coId}')" style="
+        position:absolute;left:${left};width:${width};top:${top}px;height:${BAR_H-2}px;
+        background:${ev.bg};border:1px solid ${ev.border};border-radius:${br};
+        display:flex;align-items:center;overflow:hidden;cursor:pointer;box-sizing:border-box;">
+        ${!contL ? `<span style="font-size:9px;font-weight:700;color:rgba(10,22,40,.95);white-space:nowrap;padding:0 3px;overflow:hidden;">${ev.coName}</span>` : ''}
+      </div>`;
+    });
+
+    weeksHTML += `
+      <div style="position:relative;border-bottom:1px solid rgba(42,66,120,.4);">
+        <div style="display:grid;grid-template-columns:repeat(7,1fr);height:${rowH}px;">
+          ${dayCells}
+        </div>
+        ${barsHTML}
+      </div>`;
+  }
+
+  // ---- selected date or month event list ----
+  let evListHTML = '';
+  if (calSelected) {
+    const selD = new Date(calSelected);
+    const days = Math.round((selD-today)/86400000);
+    const rel  = days<0?`${-days}日前`:days===0?'今日':days===1?'明日':`${days}日後`;
+    const selEvs = events.filter(ev => new Date(ev.start) <= selD && new Date(ev.end) >= selD);
+    evListHTML = `<div class="cal-sel-label">${calSelected}（${rel}）</div>
+      ${selEvs.length ? selEvs.map(ev=>`
+        <div class="deadline-item" onclick="openDetail('${ev.coId}')">
+          <div class="dl-dot" style="background:${ev.border}"></div>
+          <div class="dl-body">
+            <div class="dl-name">${ev.coName} · ${ev.intName}</div>
+            <div class="dl-sub">${ev.kind==='app'?'申込期間':'実施期間'}: ${ev.start} 〜 ${ev.end}</div>
+          </div>
+          <div style="font-size:11px;color:var(--gray)">›</div>
+        </div>`).join('') : '<div class="cal-empty">この日の予定はありません</div>'}`;
+  } else {
+    const monthStart = new Date(calYear, calMonth, 1);
+    const monthEnd   = new Date(calYear, calMonth+1, 0);
+    const monthEvs = events.filter(ev => new Date(ev.start) <= monthEnd && new Date(ev.end) >= monthStart)
+      .sort((a,b)=>a.start.localeCompare(b.start));
+    if (monthEvs.length) {
+      evListHTML = `<div class="cal-sel-label">今月のスケジュール</div>
+        ${monthEvs.map(ev=>{
+          const days=Math.round((new Date(ev.start)-today)/86400000);
+          const rel=days<0?'開始済':days===0?'今日開始':`${days}日後開始`;
+          return `<div class="deadline-item" onclick="openDetail('${ev.coId}')">
+            <div class="dl-dot" style="background:${ev.border}"></div>
+            <div class="dl-body">
+              <div class="dl-name">${ev.coName} · ${ev.intName}</div>
+              <div class="dl-sub">${ev.kind==='app'?'📝 申込':'🏢 実施'}: ${ev.start} 〜 ${ev.end}</div>
+            </div>
+            <div class="dl-days" style="color:${days===0?'var(--red)':days>0&&days<=3?'var(--orange)':'var(--gray)'}">${rel}</div>
+          </div>`;
+        }).join('')}`;
+    } else {
+      evListHTML = `<div class="cal-empty">この月のスケジュールはありません</div>`;
+    }
+  }
+
+  return `
+    <div class="view-toggle">
+      <button class="vt-btn active" onclick="switchDV('calendar')">📅 カレンダー</button>
+      <button class="vt-btn" onclick="switchDV('list')">☰ リスト</button>
+    </div>
+    <div class="cal-header">
+      <button class="cal-nav-btn" onclick="calMove(-1)">‹</button>
+      <div class="cal-month-label">${calYear}年${calMonth+1}月</div>
+      <button class="cal-nav-btn" onclick="calMove(1)">›</button>
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
+      ${companies.filter(co=>(co.interns||[]).some(i=>i.appStart||i.appEnd||i.runStart||i.runEnd)).map(co=>{
+        const col = coColor(co.id);
+        return `<div style="display:flex;align-items:center;gap:4px;font-size:10px;color:var(--gray)"><div style="width:14px;height:10px;border-radius:2px;background:${col.solid};flex-shrink:0"></div>${co.name}</div>`;
+      }).join('')}
+      ${companies.some(co=>(co.interns||[]).some(i=>i.appStart||i.appEnd||i.runStart||i.runEnd)) ? `<div style="font-size:10px;color:var(--gray-dim);display:flex;align-items:center;gap:8px;"><span>濃=申込</span><span>薄=実施</span></div>` : ''}
+    </div>
+    <div style="border:1px solid var(--navy-border);border-radius:12px;overflow:hidden;background:var(--navy-mid);">
+      ${dowHTML}
+      ${weeksHTML}
+    </div>
+    ${evListHTML}
+  `;
+}
+
+function switchDV(v){ deadlineView=v; render(); }
+function calMove(d){ calMonth+=d; if(calMonth<0){calMonth=11;calYear--;} if(calMonth>11){calMonth=0;calYear++;} calSelected=null; render(); }
+function selCal(ds){ calSelected=calSelected===ds?null:ds; render(); }
+
+// ========== STAR ==========
+function renderStar() {
+  const high = companies.filter(c=>(c.pref||0)>=4).sort((a,b)=>(b.pref||0)-(a.pref||0));
+  const mid  = companies.filter(c=>(c.pref||0)===3);
+  return `
+    <div class="sec-header"><div class="sec-title">★4〜5（志望度高）</div></div>
+    ${high.length ? high.map(companyCard).join('') : '<div style="color:var(--gray);font-size:13px;padding:16px 0">志望度★4以上の企業を追加しよう</div>'}
+    ${mid.length ? `<div class="sec-header" style="margin-top:16px"><div class="sec-title">★3</div></div>${mid.map(companyCard).join('')}` : ''}
+  `;
+}
+
+// ========== DETAIL ==========
+function openDetail(coId) {
+  detailCoId = coId; page = 'detail';
+  document.querySelectorAll('.nav-item').forEach(b=>b.classList.remove('active'));
+  document.getElementById('fab').style.display = 'none';
+  renderDetailPage();
+  document.getElementById('scroll-area').scrollTop = 0;
+}
+
+function renderDetailPage() {
+  const co = companies.find(x=>x.id===detailCoId);
+  if (!co) { showPage('home'); return; }
+  const col = coColor(co.id);
+  const stars = '★'.repeat(co.pref||0)+'☆'.repeat(5-(co.pref||0));
+  const priLabel = { high:'🔴 高', mid:'🟡 中', low:'🟢 低' }[co.priority]||'—';
+  const interns = co.interns||[];
+
+  const internsHTML = interns.map(i => {
+    const key = sk(i.status);
+    const u = urgentDate(i);
+    const urgLabel = u ? (u.days===0?'今日!':u.days<=3?`${u.days}日後`:'') : '';
+    return `<div class="intern-card" style="border-left:3px solid ${col.solid};background:var(--navy);">
+      <div class="intern-card-header">
+        <div class="intern-card-name">${i.name}</div>
+        <div class="intern-card-actions">
+          <button class="btn btn-icon" onclick="openInternSheet('${co.id}','${i.id}')">✏️</button>
+          <button class="btn btn-icon btn-icon-danger" onclick="deleteIntern('${co.id}','${i.id}')">🗑️</button>
+        </div>
+      </div>
+      <div style="margin-bottom:6px"><span class="status-badge s-${key}">${SL[i.status]||i.status}</span>${urgLabel?`<span style="font-size:11px;color:var(--orange);margin-left:8px">⚠ ${urgLabel}</span>`:''}</div>
+      <div class="intern-period">申込: <span>${fmtRange(i.appStart,i.appEnd)}</span></div>
+      <div class="intern-period">実施: <span>${fmtRange(i.runStart,i.runEnd)}</span></div>
+      ${i.memo ? `<div class="intern-memo">💬 ${i.memo}</div>` : ''}
+    </div>`;
+  }).join('');
+
+  document.getElementById('scroll-area').innerHTML = `
+    <div style="position:sticky;top:0;z-index:10;background:rgba(10,22,40,.92);backdrop-filter:blur(16px);border-bottom:3px solid ${col.solid};padding:14px 16px;display:flex;align-items:center;gap:10px">
+      <button class="btn btn-icon" onclick="backFromDetail()">← 戻る</button>
+      <div style="font-size:15px;font-weight:600;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${co.name}</div>
+      <button class="btn btn-icon" onclick="openCompanySheet('${co.id}')">✏️ 編集</button>
+    </div>
+    <div style="padding:20px 16px 120px">
+      <div style="font-size:24px;font-weight:700;margin-bottom:10px">${co.name}</div>
+      <div class="detail-grid">
+        <div class="detail-box"><div class="detail-box-label">業界</div><div class="detail-box-value">${co.industry||'—'}</div></div>
+        <div class="detail-box"><div class="detail-box-label">優先度</div><div class="detail-box-value">${priLabel}</div></div>
+        <div class="detail-box"><div class="detail-box-label">志望度</div><div class="detail-box-value" style="color:var(--yellow);font-size:18px">${stars}</div></div>
+        <div class="detail-box"><div class="detail-box-label">登録日</div><div class="detail-box-value" style="font-size:13px">${co.createdAt||'—'}</div></div>
+      </div>
+      ${co.memo ? `<div class="sec-title" style="margin-bottom:8px">企業メモ</div><div class="detail-memo">${co.memo}</div>` : ''}
+      <div class="divider"></div>
+      <div class="sec-header">
+        <div class="sec-title">インターン一覧（${interns.length}件）</div>
+      </div>
+      ${internsHTML}
+      <button class="add-intern-btn" onclick="openInternSheet('${co.id}')">＋ インターンを追加</button>
+      <div style="margin-top:20px;display:flex;gap:8px">
+        <button class="btn btn-danger-outline" onclick="deleteCompany('${co.id}')">🗑️ 企業ごと削除</button>
+      </div>
+    </div>
+  `;
+}
+
+function backFromDetail() {
+  detailCoId=null; page='list';
+  document.getElementById('fab').style.display='flex';
+  document.getElementById('fab').onclick=()=>openCompanySheet();
+  showPage('list');
+}
+
+// ========== COMPANY SHEET ==========
+function openCompanySheet(id) {
+  editingCoId = id||null; coStar=0;
+  document.getElementById('co-sheet-title').textContent = id?'企業を編集':'企業を追加';
+  if (id) {
+    const co = companies.find(x=>x.id===id);
+    document.getElementById('co-name').value = co.name;
+    document.getElementById('co-industry').value = co.industry||'';
+    document.getElementById('co-priority').value = co.priority||'mid';
+    document.getElementById('co-memo').value = co.memo||'';
+    setCoStar(co.pref||0);
+  } else {
+    document.getElementById('co-name').value='';
+    document.getElementById('co-industry').value='';
+    document.getElementById('co-priority').value='mid';
+    document.getElementById('co-memo').value='';
+    setCoStar(0);
+  }
+  document.getElementById('co-sheet-bg').classList.add('open');
+  setTimeout(()=>document.getElementById('co-name').focus(),300);
+}
+function setCoStar(n){ coStar=n; document.querySelectorAll('#co-stars .star-btn').forEach((b,i)=>b.textContent=i<n?'★':'☆'); }
+
+function saveCompany() {
+  const name = document.getElementById('co-name').value.trim();
+  if (!name){ alert('企業名を入力してください'); return; }
+  const data = {
+    name, industry: document.getElementById('co-industry').value,
+    priority: document.getElementById('co-priority').value,
+    pref: coStar, memo: document.getElementById('co-memo').value.trim()
+  };
+  if (editingCoId) {
+    const idx = companies.findIndex(x=>x.id===editingCoId);
+    if (idx!==-1) companies[idx]={...companies[idx],...data};
+  } else {
+    data.id=uid(); data.createdAt=new Date().toLocaleDateString('ja-JP'); data.interns=[];
+    companies.unshift(data);
+  }
+  save(); closeSheet('co-sheet-bg');
+  if (page==='detail') renderDetailPage(); else render();
+}
+
+function deleteCompany(id) {
+  if (!confirm('企業とすべてのインターンデータを削除しますか？')) return;
+  companies=companies.filter(x=>x.id!==id);
+  save(); detailCoId=null; document.getElementById('fab').style.display='flex';
+  showPage('list');
+}
+
+// ========== INTERN SHEET ==========
+function openInternSheet(coId, intId) {
+  intTargetCoId=coId; editingIntId=intId||null;
+  document.getElementById('int-sheet-title').textContent = intId?'インターンを編集':'インターンを追加';
+  if (intId) {
+    const co=companies.find(x=>x.id===coId);
+    const i=co.interns.find(x=>x.id===intId);
+    document.getElementById('int-name').value=i.name;
+    document.getElementById('int-app-start').value=i.appStart||'';
+    document.getElementById('int-app-end').value=i.appEnd||'';
+    document.getElementById('int-run-start').value=i.runStart||'';
+    document.getElementById('int-run-end').value=i.runEnd||'';
+    document.getElementById('int-status').value=i.status;
+    document.getElementById('int-memo').value=i.memo||'';
+  } else {
+    document.getElementById('int-name').value='';
+    document.getElementById('int-app-start').value='';
+    document.getElementById('int-app-end').value='';
+    document.getElementById('int-run-start').value='';
+    document.getElementById('int-run-end').value='';
+    document.getElementById('int-status').value='ES提出前';
+    document.getElementById('int-memo').value='';
+  }
+  document.getElementById('int-sheet-bg').classList.add('open');
+  setTimeout(()=>document.getElementById('int-name').focus(),300);
+}
+
+function saveIntern() {
+  const name=document.getElementById('int-name').value.trim();
+  if (!name){ alert('インターン名を入力してください'); return; }
+  const data={
+    name,
+    appStart: document.getElementById('int-app-start').value,
+    appEnd:   document.getElementById('int-app-end').value,
+    runStart: document.getElementById('int-run-start').value,
+    runEnd:   document.getElementById('int-run-end').value,
+    status:   document.getElementById('int-status').value,
+    memo:     document.getElementById('int-memo').value.trim()
+  };
+  const co=companies.find(x=>x.id===intTargetCoId);
+  if (!co) return;
+  if (editingIntId) {
+    const idx=co.interns.findIndex(x=>x.id===editingIntId);
+    if (idx!==-1) co.interns[idx]={...co.interns[idx],...data};
+  } else {
+    data.id=uid(); co.interns.push(data);
+  }
+  save(); closeSheet('int-sheet-bg');
+  if (page==='detail') renderDetailPage(); else render();
+}
+
+function deleteIntern(coId, intId) {
+  if (!confirm('このインターンを削除しますか？')) return;
+  const co=companies.find(x=>x.id===coId);
+  if (!co) return;
+  co.interns=co.interns.filter(x=>x.id!==intId);
+  save(); renderDetailPage();
+}
+
+// ========== SHEET UTILS ==========
+function closeBg(bgId){ if(event.target===document.getElementById(bgId)) closeSheet(bgId); }
+function closeSheet(bgId){ document.getElementById(bgId).classList.remove('open'); editingCoId=null; editingIntId=null; }
+
+// ========== INIT ==========
+loadData();
+updateHeader();
+showPage('home');
+
+// ===== SERVICE WORKER =====
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+}
+</script>
+</body>
+</html>
